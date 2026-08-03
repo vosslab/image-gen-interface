@@ -1,6 +1,6 @@
 {
-	"name": "__REPO_NAME__",
-	"version": "__REPO_VERSION__",
+	"name": "image-gen-interface",
+	"version": "2026.08.0",
 	"type": "module",
 	"private": true,
 	"scripts": {
