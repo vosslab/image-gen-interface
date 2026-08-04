@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Image Studio</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#prompt-studio">Skip to image prompt</a>
+    <header class="site-header">
+      <div>
+        <p class="eyebrow">MAKE SOMETHING WEIRD</p>
+        <h1>Image Studio</h1>
+      </div>
+      <p class="header-note">A small place for big ideas.</p>
+    </header>
+    <main>
+      <section class="panel session-panel" aria-labelledby="session-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR FOLDER</p>
+            <h2 id="session-heading">Start a session</h2>
+          </div>
+          <p class="session-state" id="session-state" role="status">Ready for a name</p>
+        </div>
+        <label for="session-name">Session name</label>
+        <div class="session-controls">
+          <input
+            id="session-name"
+            name="session-name"
+            type="text"
+            placeholder="Dragon skateboard ideas"
+            autocomplete="off"
+          />
+          <button type="button">Start session</button>
+        </div>
+        <p class="help-text">Give this set of images a name so you can find it again later.</p>
+      </section>
+
+      <section
+        class="panel prompt-panel"
+        id="prompt-studio"
+        aria-labelledby="prompt-heading"
+      ></section>
+
+      <section class="gallery-section" aria-labelledby="gallery-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">RECENT CREATIONS</p>
+            <h2 id="gallery-heading">Your gallery</h2>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>Image Studio keeps your sessions easy to revisit.</footer>
+  </body>
+</html>

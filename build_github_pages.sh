@@ -16,7 +16,8 @@
 #     tag (warns if missing -- the page will load but main.js is dead).
 #   - Bundles the entry into dist/main.js with esbuild (ESM, es2020,
 #     browser, minified, with sourcemap).
-#   - Copies src/index.html and src/style.css into dist/.
+#   - Bundles src/style.css into dist/style.css so application and dependency
+#     CSS imports both ship in the built artifact.
 #   - Writes dist/.nojekyll so GitHub Pages serves files starting with _.
 #   - Asserts dist/index.html and dist/main.js exist before exiting.
 #
@@ -71,11 +72,16 @@ npx esbuild "$ENTRY" \
 	--sourcemap \
 	--outfile=dist/main.js
 
+npx esbuild src/style.css \
+	--bundle \
+	--minify \
+	--outfile=dist/style.css
+
 cp src/index.html dist/index.html
-cp src/style.css dist/style.css
 touch dist/.nojekyll
 
 test -f dist/index.html
 test -f dist/main.js
+test -s dist/style.css
 
 echo "Built dist/ (GitHub Pages-ready)."

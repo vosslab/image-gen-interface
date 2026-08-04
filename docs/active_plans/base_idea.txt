@@ -1,0 +1,138 @@
+That is much simpler than ComfyUI. A small purpose-built TypeScript application is the right solution. We
+should not fork OPENLLMPIX or expose ComfyUI.
+
+Proposed interface
+
+- text
++--------------------------------------------------------+
+| Prompt                                                  |
+| [ Describe the image you want...                     ] |
+|                                                        |
+| Negative prompt (optional)                              |
+| [ Things to avoid...                                 ] |
+|                                                        |
+| Settings ?                                              |
+| Aspect ratio: [Square ?]   Resolution: [1K ?]           |
+| Reference image: [Upload]                               |
+|                                      [Generate]         |
++--------------------------------------------------------+
+Recent Images
++----------+ +----------+ +----------+ +----------+
+|  image   | |  image   | |  image   | |  image   |
+| Download | | Download | | Download | | Download |
+| Reuse    | | Reuse    | | Reuse    | | Reuse    |
++----------+ +----------+ +----------+ +----------+
+
+No chat, nodes, models, plugins, accounts, workflow editor, or API-key screens.
+
+Settings worth exposing
+
+Only controls Nano Banana actually supports and that a normal user understands:
+
+* Aspect ratio
+* Resolution
+* Optional source/reference image
+* Number of outputs, if supported by the backend
+* Possibly a "creative / balanced / precise" preset
+
+Advanced provider settings, model names, endpoints, credentials, and queue controls remain server-side.
+
+The negative-prompt box would be a convenience field. Nano Banana does not have Stable Diffusion's separate
+negative-conditioning mechanism, so the server would translate it into a structured instruction such as:
+
+- text
+Create: [main prompt]
+Avoid including: [negative prompt]
+
+Gallery
+
+Each completed generation would be downloaded locally rather than relying permanently on temporary FAL URLs.
+
+Proposed storage:
+
+- text
+~/.local/share/nano-banana-web/
++-- gallery.sqlite
++-- images/
+
+The gallery would record:
+
+* Image
+* Original prompt
+* Negative prompt
+* Settings
+* Creation time
+* Backend/model
+* Source image relationship
+
+Actions:
+
+* View full size
+* Download
+* Delete
+* Copy prompt
+* Generate another variation
+* Use as source for an edit
+
+Local deployment
+
+* Backend/model
+* Source image relationship
+
+Actions:
+
+* View full size
+* Download
+* Delete
+* Copy prompt
+* Generate another variation
+* Use as source for an edit
+
+Local deployment
+
+I would assign it:
+
+- text
+http://hermes13:8083
+
+That continues the intentional interface sequence:
+
+- text
+8080  Main Chat
+8081  Teen Chat
+8082  Hermes Terminal
+8083  Image Studio
+
+The service would be open source, containerized or systemd-managed, persistent across reboots, and
+password-protected so arbitrary LAN users cannot consume your Nous credits.
+
+Architecture
+
+- text
+Browser
+	?
+Small TypeScript frontend
+	?
+Local image API
+	?
+Existing Hermes/Nous authentication
+	?
+Nous Tool Gateway
+	?
+Nano Banana Pro
+	?
+Local gallery
+
+The frontend itself is straightforward. The only integration risk is obtaining a stable server-side boundary to
+the existing Nous image tool without exposing OAuth credentials or duplicating fragile private gateway logic.
+
+Therefore, the correct implementation order is:
+
+1. Build and test one minimal backend endpoint.
+2. Generate a real Nano Banana image through it.
+3. Verify OAuth refresh and error handling.
+4. Only then build the TypeScript interface and gallery.
+
+If the integration spike cannot establish a durable boundary, we stop rather than building a frontend around an
+unreliable shim. If it succeeds, the remaining application is small and conventional. This is cleaner than
+adapting OPENLLMPIX and much more appropriate than ComfyUI for your 13-year-old.

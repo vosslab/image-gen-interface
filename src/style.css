@@ -1,0 +1,443 @@
+@import "photoswipe/style.css";
+
+:root {
+  color: #faf8ff;
+  background: #17152b;
+  font-family: "Avenir Next", Avenir, "Trebuchet MS", sans-serif;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 20rem;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 15% 0%, #5d2f87 0, transparent 28rem),
+    radial-gradient(circle at 85% 15%, #d94d75 0, transparent 24rem), #17152b;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.72rem 1.15rem;
+  background: #ffe167;
+  color: #261c33;
+  font-weight: 800;
+  box-shadow: 0 0.2rem 0 #b96e38;
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+button:hover:not(:disabled) {
+  transform: translateY(-0.1rem);
+  filter: brightness(1.06);
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 0.2rem solid #9cf1ff;
+  outline-offset: 0.2rem;
+}
+label {
+  display: block;
+  margin-top: 1.1rem;
+  font-weight: 800;
+}
+label span,
+.help-text,
+.shortcut,
+.header-note,
+footer,
+.gallery-card-metadata,
+.gallery-feedback,
+.session-history-message,
+.reference-summary {
+  color: #ddd5ed;
+  font-weight: 500;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.4rem;
+  border: 0.15rem solid #756590;
+  border-radius: 0.7rem;
+  padding: 0.7rem;
+  background: #282441;
+  color: inherit;
+}
+textarea {
+  resize: vertical;
+}
+main,
+.site-header,
+footer {
+  width: min(70rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+.site-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 2.5rem 0 1.5rem;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+  line-height: 1.08;
+}
+h1 {
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  letter-spacing: -0.06em;
+}
+h2 {
+  font-size: clamp(1.45rem, 4vw, 2.1rem);
+}
+h3 {
+  font-size: 1.1rem;
+}
+.eyebrow {
+  color: #9cf1ff;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+}
+.panel,
+.gallery-section {
+  margin-bottom: 1.3rem;
+  border: 0.12rem solid #756590;
+  border-radius: 1.25rem;
+  padding: clamp(1.1rem, 3vw, 2rem);
+  background: rgb(30 26 52 / 92%);
+  box-shadow: 0 0.7rem 0 rgb(5 4 18 / 30%);
+}
+.section-heading,
+.generate-row,
+.session-controls,
+.reference-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.session-state,
+.shortcut {
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  background: #40355e;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+.session-controls input {
+  margin: 0;
+}
+.help-text {
+  margin-top: 0.6rem;
+  font-size: 0.92rem;
+}
+details {
+  margin-top: 1.2rem;
+  border-top: 0.1rem solid #514766;
+  padding-top: 1rem;
+}
+summary {
+  color: #9cf1ff;
+  font-weight: 900;
+}
+.setting-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+.generate-row {
+  margin-top: 1.4rem;
+}
+.generate-row p {
+  max-width: 35rem;
+}
+.generate-button {
+  min-height: 3.1rem;
+  white-space: nowrap;
+  background: #9cf1ff;
+}
+.secondary-button {
+  background: #f686c3;
+  box-shadow: 0 0.2rem 0 #9d4779;
+}
+.reference-summary {
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  border-radius: 0.8rem;
+  padding: 0.55rem 0.7rem;
+  background: #332c50;
+}
+.tap-target {
+  min-height: 2.75rem;
+}
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin-top: 1.2rem;
+}
+.gallery-card {
+  overflow: hidden;
+  border: 0.12rem solid #65587d;
+  border-radius: 1rem;
+  background: #282441;
+  box-shadow: 0 0.35rem 0 rgb(5 4 18 / 25%);
+}
+.gallery-lightbox-link,
+.gallery-card-image,
+.gallery-image-unavailable {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.gallery-card-image {
+  object-fit: cover;
+  background: #40355e;
+}
+.gallery-image-unavailable {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: repeating-linear-gradient(45deg, #40355e, #40355e 1rem, #332c50 1rem, #332c50 2rem);
+  text-align: center;
+}
+.gallery-card-details {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem;
+}
+.gallery-card-prompt {
+  font-weight: 800;
+}
+.gallery-card-metadata,
+.gallery-feedback {
+  font-size: 0.86rem;
+}
+.gallery-card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.gallery-action-button {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  border-radius: 0.7rem;
+  padding: 0.55rem;
+  background: #53436d;
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: none;
+}
+.gallery-action-button:hover:not(:disabled) {
+  background: #67537f;
+}
+.empty-gallery {
+  display: grid;
+  place-items: center;
+  min-height: 15rem;
+  border: 0.18rem dashed #756590;
+  border-radius: 1rem;
+  padding: 2rem;
+  background: linear-gradient(135deg, rgb(156 241 255 / 12%), rgb(246 134 195 / 12%));
+  text-align: center;
+}
+.empty-gallery p:last-child {
+  max-width: 32rem;
+  margin-top: 0.6rem;
+  color: #ddd5ed;
+}
+.spark {
+  color: #ffe167;
+  font-size: 3rem;
+  font-weight: 900;
+}
+.session-history {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.4rem;
+  border-top: 0.1rem solid #514766;
+  padding-top: 1.1rem;
+}
+.session-history-message {
+  grid-column: 1 / -1;
+}
+.session-history-list {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.session-history-button {
+  min-height: 2.75rem;
+  background: #53436d;
+  color: #fff;
+  box-shadow: none;
+}
+.session-history[data-state="loading"] .session-history-message::before {
+  content: "... ";
+  color: #9cf1ff;
+  font-weight: 900;
+}
+.session-history[data-state="error"] .session-history-message {
+  color: #ffc0dc;
+}
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #17152b;
+  font-weight: 800;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+footer {
+  padding: 1rem 0 2rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color: #241d34;
+    background: #f7f2ff;
+  }
+  body {
+    background:
+      radial-gradient(circle at 15% 0%, #dab8ff 0, transparent 28rem),
+      radial-gradient(circle at 85% 15%, #ffb9d8 0, transparent 24rem), #f7f2ff;
+  }
+  .panel,
+  .gallery-section {
+    border-color: #aa94c6;
+    background: rgb(255 253 255 / 93%);
+    box-shadow: 0 0.7rem 0 rgb(69 39 96 / 12%);
+  }
+  input,
+  select,
+  textarea,
+  .gallery-card {
+    border-color: #aa94c6;
+    background: #fff;
+    color: #241d34;
+  }
+  .shortcut,
+  .session-state,
+  .reference-summary {
+    background: #ede2ff;
+    color: #3b2159;
+  }
+  .gallery-card {
+    background: #fff;
+  }
+  .gallery-action-button,
+  .session-history-button {
+    background: #563a79;
+  }
+  label span,
+  .help-text,
+  .shortcut,
+  .header-note,
+  footer,
+  .gallery-card-metadata,
+  .gallery-feedback,
+  .session-history-message,
+  .reference-summary,
+  .empty-gallery p:last-child {
+    color: #58476a;
+  }
+}
+
+@media (max-width: 48rem) {
+  .site-header,
+  .section-heading,
+  .generate-row,
+  .session-controls,
+  .reference-summary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .site-header {
+    padding-top: 1.6rem;
+  }
+  .setting-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .session-controls button,
+  .generate-button,
+  .secondary-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 30rem) {
+  main,
+  .site-header,
+  footer {
+    width: min(100% - 1rem, 70rem);
+  }
+  .setting-grid,
+  .gallery-card-actions {
+    grid-template-columns: 1fr;
+  }
+  .panel,
+  .gallery-section {
+    border-radius: 0.9rem;
+    padding: 1rem;
+  }
+  .session-history {
+    grid-template-columns: 1fr;
+  }
+  .session-history h3,
+  .session-refresh-button {
+    grid-column: 1;
+  }
+}

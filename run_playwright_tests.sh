@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# run_playwright_tests.sh - run the Playwright browser test suite.
+# run_playwright_tests.sh - run mock or live Playwright browser checks.
 #
 # Contract:
-#   - Requires node and npm on PATH.
-#   - Requires node_modules/ to be installed (npm install).
-#   - Requires playwright.config.ts at the repo root.
+#   - Normal mode requires node and npm on PATH, node_modules/, and
+#     playwright.config.ts at the repo root.
 #   - Assumption: playwright.config.ts owns the test server via its webServer
 #     block. This script does NOT start run_web_server.sh; Playwright spins up
 #     its own dev/preview server as configured in playwright.config.ts.
@@ -12,17 +11,23 @@
 #     likely fail. Pass --build (or let the auto-check trigger) to rebuild first.
 #   - Pass --build to force a rebuild even when dist/ is already present.
 #   - Remaining arguments are forwarded to 'npx playwright test'.
+#   - Live mode requires an already-running loopback service and delegates to
+#     tests/playwright/e2e/live_image_studio.mjs. It does not build or start a
+#     server and does not forward Playwright-runner arguments.
 #   - Exits with playwright's exit code.
 #   - Prints a clear PASS or FAIL line on completion.
 #
 # Flags:
-#   -h, --help    Print usage and exit 0.
-#   --build       Force rebuild of dist/ before running tests.
+#   -h, --help       Print usage and exit 0.
+#   --build          Force rebuild of dist/ before running mock tests.
+#   --live           Run the paid live walkthrough instead of mock tests.
+#   --base-url URL   Required with --live; URL must target localhost.
 #
 # Examples:
 #   bash run_playwright_tests.sh
 #   bash run_playwright_tests.sh --build
 #   bash run_playwright_tests.sh tests/playwright/smoke.spec.ts
+#   bash run_playwright_tests.sh --live --base-url http://127.0.0.1:8123
 
 set -euo pipefail
 
@@ -30,13 +35,109 @@ set -euo pipefail
 usage() {
 	cat <<'USAGE'
 Usage: run_playwright_tests.sh [-h|--help] [--build] [PLAYWRIGHT_ARGS...]
+       run_playwright_tests.sh --live --base-url http://127.0.0.1:PORT
 
-  -h, --help    Print this help and exit 0.
-  --build       Force a dist/ rebuild before running tests.
+  -h, --help       Print this help and exit 0.
+  --build          Force a dist/ rebuild before running mock tests.
+  --live           Run the live localhost walkthrough instead of mock tests.
+  --base-url URL   Loopback URL for the already-running live app and backend.
 
-Any remaining arguments are forwarded to 'npx playwright test'.
+Normal mode is deterministic and makes no paid image requests. Remaining
+arguments are forwarded to 'npx playwright test'.
+
+Live mode makes 3 browser generation submissions requesting 4 images total.
+Provider billing depends on the backend and model. It never accepts or stores
+credentials.
 USAGE
 }
+
+# Detect live mode before parsing so normal Playwright arguments remain untouched.
+LIVE_MODE=0
+for argument in "$@"; do
+	if [ "$argument" = "--live" ]; then
+		LIVE_MODE=1
+	fi
+done
+
+if [ "$LIVE_MODE" -eq 1 ]; then
+	LIVE_BASE_URL=""
+
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			-h|--help)
+				usage
+				exit 0
+				;;
+			--live)
+				shift
+				;;
+			--base-url)
+				if [ "$#" -lt 2 ]; then
+					echo "ERROR: --base-url requires a localhost URL." >&2
+					usage >&2
+					exit 2
+				fi
+				case "$2" in
+					-*)
+						echo "ERROR: --base-url requires a localhost URL." >&2
+						usage >&2
+						exit 2
+						;;
+				esac
+				LIVE_BASE_URL="$2"
+				shift 2
+				;;
+			--build)
+				echo "ERROR: --build is for mock tests and cannot be combined with --live." >&2
+				exit 2
+				;;
+			*)
+				echo "ERROR: unsupported live-test argument: $1" >&2
+				usage >&2
+				exit 2
+				;;
+		esac
+	done
+
+	if [ -z "$LIVE_BASE_URL" ]; then
+		echo "ERROR: --live requires --base-url http://127.0.0.1:PORT." >&2
+		usage >&2
+		exit 2
+	fi
+
+	cd "$(git rev-parse --show-toplevel)"
+
+	if ! command -v node >/dev/null 2>&1; then
+		echo "ERROR: node not found on PATH. Run ./devel/setup_typescript.sh first." >&2
+		exit 1
+	fi
+
+	if [ ! -d node_modules/playwright ]; then
+		echo "ERROR: Playwright is missing. Run ./devel/setup_playwright.sh first." >&2
+		exit 1
+	fi
+
+	if [ ! -f tests/playwright/e2e/live_image_studio.mjs ]; then
+		echo "ERROR: live Image Studio walkthrough is missing." >&2
+		exit 1
+	fi
+
+	echo "==> Live walkthrough: 3 browser generation submissions requesting 4 images total."
+	echo "==> Provider billing depends on the configured backend and model."
+	LIVE_EXIT=0
+	set +e
+	node tests/playwright/e2e/live_image_studio.mjs --base-url "$LIVE_BASE_URL"
+	LIVE_EXIT=$?
+	set -e
+
+	if [ "$LIVE_EXIT" -eq 0 ]; then
+		echo "PASS: live Playwright walkthrough passed."
+	else
+		echo "FAIL: live Playwright walkthrough failed (exit code $LIVE_EXIT)." >&2
+	fi
+
+	exit "$LIVE_EXIT"
+fi
 
 # Parse script-level flags; collect the rest for playwright.
 FORCE_BUILD=0
