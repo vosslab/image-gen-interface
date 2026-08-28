@@ -298,7 +298,7 @@ right.
 
 ## See also
 
-- [PLAYFUL_TRAINING_GAME_STYLE.md](PLAYFUL_TRAINING_GAME_STYLE.md):
+- [docs/PLAYFUL_TRAINING_GAME_STYLE.md](PLAYFUL_TRAINING_GAME_STYLE.md):
   sibling doc tuned for older learners (lab students, technical apprentices).
   Same engine, calmer tone. Use that doc when the target is competence
   building rather than kid-arcade replay.

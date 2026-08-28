@@ -1,23 +1,29 @@
-# === UNIVERSAL ===
+# === UNIVERSAL === [PROPAGATED - LOCAL EDITS OVERWRITTEN]
 .DS_Store
-report_*.txt
-output*/
+/node_modules/
+/.env
+/report_*.txt
+/output*/
+/generated/
+/graphify-out/
 _temp*.?*
-OTHER_REPOS/
-# === LOCAL ===
+/temp/
+/OTHER_REPOS/
+/LOCAL_ONLY/
+
+# === LOCAL REPOSITORY RULES === [ADD CUSTOM IGNORES HERE]
+# Propagation preserves this section.
 # Template-only ignores.
 # === PYTHON ===
-__pycache__/
 *.py[cod]
 build/
-dist/
 sdist/
 *.egg
 *.egg-info/
 site/
 
-# === TYPESCRIPT ===
-node_modules/
+# === TYPESCRIPT === [PROPAGATED - LOCAL EDITS OVERWRITTEN]
+dist/
 dist_*/
 _site/
 *.tsbuildinfo
@@ -29,5 +35,3 @@ blob-report/
 coverage/
 meta.json
 stats.html
-
-
