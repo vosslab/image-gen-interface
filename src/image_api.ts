@@ -1,11 +1,17 @@
+// All five ratios are accepted when READING saved sidecars (backward
+// compatibility); only the three native FAL ratios are offered for generation.
 export const ASPECT_RATIOS = ["1:1", "3:4", "4:3", "9:16", "16:9"] as const;
-export const RESOLUTIONS = ["1K", "2K", "4K"] as const;
+export const GENERATABLE_ASPECT_RATIOS = ["1:1", "9:16", "16:9"] as const;
+export const RESOLUTIONS = ["1K"] as const;
+// Legacy sidecars may hold any FAL resolution tier. Generation stays fixed at
+// 1K, but reading 2K/4K metadata must not drop a card's prompt and actions.
+export const READ_RESOLUTIONS = ["1K", "2K", "4K"] as const;
 export const GENERATION_PRESETS = ["creative", "balanced", "precise"] as const;
 export const MIN_OUTPUT_COUNT = 1;
 export const MAX_OUTPUT_COUNT = 4;
 
 export type AspectRatio = (typeof ASPECT_RATIOS)[number];
-export type Resolution = (typeof RESOLUTIONS)[number];
+export type Resolution = (typeof READ_RESOLUTIONS)[number];
 export type GenerationPreset = (typeof GENERATION_PRESETS)[number];
 
 export interface GenerationSettings {
@@ -98,6 +104,32 @@ export function deriveSessionName(displayName: string, date: Date = new Date()):
   return sessionName;
 }
 
+export function deriveAutomaticSession(prompt: string, date: Date = new Date()): SessionRef {
+  const words = prompt.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    throw new Error("Enter a prompt before generating an image.");
+  }
+  const summary = words.slice(0, 6).join(" ");
+  const promptSlug = toAsciiSlug(summary) || "image-session";
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("");
+  const name = deriveSessionName(`${promptSlug}-at-${time}`, date);
+  return sessionReferenceFromName(name);
+}
+
+export function sessionReferenceFromName(name: string): SessionRef {
+  if (!/^\d{4}-\d{2}-\d{2}_[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) {
+    throw new Error(`Invalid session folder name "${name}".`);
+  }
+  const createdAt = name.slice(0, 10);
+  // Automatic sessions append an -at-HHMMSS suffix (see deriveAutomaticSession);
+  // strip it for display.
+  const slug = name.slice(11).replace(/-at-\d{6}$/, "");
+  const displayName = slug.replace(/-/g, " ");
+  return { name, displayName, createdAt };
+}
+
 export function toAsciiSlug(value: string): string {
   const normalized = value.normalize("NFKD");
   const withoutMarks = normalized.replace(/[\u0300-\u036f]/g, "");
@@ -135,7 +167,7 @@ export function validateGenerationRequest(request: GenerationRequest): void {
 }
 
 export function validateGenerationSettings(settings: GenerationSettings): void {
-  if (!isAspectRatio(settings.aspectRatio)) {
+  if (!isGeneratableAspectRatio(settings.aspectRatio)) {
     throw new Error("Choose one of the supported aspect ratios.");
   }
   if (!isResolution(settings.resolution)) {
@@ -211,7 +243,7 @@ function parseGenerationSettings(value: unknown): GenerationSettings | undefined
   const { aspectRatio, resolution, outputCount, preset } = value;
   if (
     !isAspectRatio(aspectRatio) ||
-    !isResolution(resolution) ||
+    !isReadResolution(resolution) ||
     typeof outputCount !== "number" ||
     !Number.isInteger(outputCount) ||
     outputCount < MIN_OUTPUT_COUNT ||
@@ -231,7 +263,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function optionalString(value: unknown): string | undefined | null {
-  if (value === undefined) {
+  if (value === undefined || value === null) {
     return undefined;
   }
   if (typeof value === "string") {
@@ -245,8 +277,21 @@ function isAspectRatio(value: unknown): value is AspectRatio {
   return isValid;
 }
 
+function isGeneratableAspectRatio(value: unknown): value is AspectRatio {
+  const isValid =
+    typeof value === "string" &&
+    GENERATABLE_ASPECT_RATIOS.includes(value as (typeof GENERATABLE_ASPECT_RATIOS)[number]);
+  return isValid;
+}
+
 function isResolution(value: unknown): value is Resolution {
-  const isValid = typeof value === "string" && RESOLUTIONS.includes(value as Resolution);
+  const isValid =
+    typeof value === "string" && RESOLUTIONS.includes(value as (typeof RESOLUTIONS)[number]);
+  return isValid;
+}
+
+function isReadResolution(value: unknown): value is Resolution {
+  const isValid = typeof value === "string" && READ_RESOLUTIONS.includes(value as Resolution);
   return isValid;
 }
 

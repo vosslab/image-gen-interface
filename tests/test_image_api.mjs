@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   composePrompt,
+  deriveAutomaticSession,
   deriveSessionName,
   pairDirectoryEntries,
   parseSidecar,
@@ -28,6 +29,22 @@ test("derives an ASCII session folder name", () => {
   const sessionName = deriveSessionName(" Dragon Art: Cafe ", new Date(2026, 7, 3));
   assert.equal(sessionName, "2026-08-03_dragon-art-cafe");
   assert.throws(() => deriveSessionName("!!!", new Date(2026, 7, 3)), /letters or numbers/);
+});
+
+test("derives a clean automatic session from the first prompt", () => {
+  const session = deriveAutomaticSession(
+    "A tiny dragon riding a skateboard through a neon city",
+    new Date(2026, 7, 3, 14, 5, 9),
+  );
+  assert.deepEqual(session, {
+    name: "2026-08-03_a-tiny-dragon-riding-a-skateboard-at-140509",
+    displayName: "a tiny dragon riding a skateboard",
+    createdAt: "2026-08-03",
+  });
+  assert.equal(
+    deriveAutomaticSession("空を飛ぶ猫", new Date(2026, 7, 3, 14, 5, 9)).displayName,
+    "image session",
+  );
 });
 
 test("composes the prompt with preset and optional negative instruction", () => {
@@ -56,7 +73,12 @@ test("parses complete sidecars and declines malformed sidecars", () => {
   const sidecar = {
     prompt: "A friendly robot",
     negativePrompt: "weapons",
-    settings: { aspectRatio: "16:9", resolution: "2K", outputCount: 2, preset: "creative" },
+    settings: {
+      aspectRatio: "16:9",
+      resolution: "1K",
+      outputCount: 2,
+      preset: "creative",
+    },
     createdAt: "2026-08-03T12:00:00.000Z",
     backendId: "nano-banana",
     sourceImageUrl: "/gallery/reference.png",
@@ -68,6 +90,60 @@ test("parses complete sidecars and declines malformed sidecars", () => {
     undefined,
   );
   assert.equal(parseSidecar(null), undefined);
+});
+
+test("normalizes null optional sidecar metadata", () => {
+  const parsed = parseSidecar({
+    prompt: "A friendly robot",
+    negativePrompt: null,
+    settings: {
+      aspectRatio: "1:1",
+      resolution: "1K",
+      outputCount: 1,
+      preset: "balanced",
+    },
+    createdAt: "2026-08-03T12:00:00.000Z",
+    backendId: null,
+    sourceImageUrl: null,
+  });
+  assert.deepEqual(parsed, {
+    prompt: "A friendly robot",
+    negativePrompt: undefined,
+    settings: {
+      aspectRatio: "1:1",
+      resolution: "1K",
+      outputCount: 1,
+      preset: "balanced",
+    },
+    createdAt: "2026-08-03T12:00:00.000Z",
+    backendId: undefined,
+    sourceImageUrl: undefined,
+  });
+});
+
+test("parses legacy sidecars with non-generatable ratios and 2K resolution", () => {
+  const legacy = {
+    prompt: "A friendly robot",
+    negativePrompt: null,
+    settings: {
+      aspectRatio: "3:4",
+      resolution: "2K",
+      size: 512,
+      outputCount: 1,
+      preset: "balanced",
+    },
+    createdAt: "2026-08-03T12:00:00.000Z",
+    backendId: "nano-banana",
+    sourceImageUrl: null,
+  };
+  assert.deepEqual(parseSidecar(legacy), {
+    prompt: "A friendly robot",
+    negativePrompt: undefined,
+    settings: { aspectRatio: "3:4", resolution: "2K", outputCount: 1, preset: "balanced" },
+    createdAt: "2026-08-03T12:00:00.000Z",
+    backendId: "nano-banana",
+    sourceImageUrl: undefined,
+  });
 });
 
 test("pairs images with matching optional JSON sidecars", () => {

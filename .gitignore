@@ -7,6 +7,8 @@ OTHER_REPOS/
 # === LOCAL ===
 # Template-only ignores.
 # === PYTHON ===
+__pycache__/
+*.py[cod]
 build/
 dist/
 sdist/

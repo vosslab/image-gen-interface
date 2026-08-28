@@ -7,7 +7,6 @@ const completeValues = {
   prompt: "A skateboard-riding dragon",
   negativePrompt: "blurry text",
   aspectRatio: "16:9",
-  resolution: "2K",
   outputCount: "3",
   preset: "creative",
 };
@@ -19,17 +18,19 @@ test("buildGenerationRequest makes a validated request from form values", () => 
     prompt: "A skateboard-riding dragon",
     negativePrompt: "blurry text",
     aspectRatio: "16:9",
-    resolution: "2K",
+    resolution: "1K",
     outputCount: 3,
     preset: "creative",
     reference: undefined,
   });
 });
 
-test("buildGenerationRequest gives visible recovery guidance for missing inputs", () => {
+test("buildGenerationRequest starts a session automatically and guides missing prompts", () => {
+  const automaticRequest = buildGenerationRequest(undefined, completeValues, undefined);
+  assert.equal(typeof automaticRequest, "object");
   assert.match(
-    buildGenerationRequest(undefined, completeValues, undefined),
-    /Start or open a session first/,
+    automaticRequest.sessionName,
+    /^\d{4}-\d{2}-\d{2}_a-skateboard-riding-dragon-at-\d{6}$/,
   );
   assert.match(
     buildGenerationRequest("2026-08-03_dragon-art", { ...completeValues, prompt: "  " }, undefined),
@@ -57,10 +58,10 @@ test("buildGenerationRequest rejects unsupported settings through the shared con
   assert.match(
     buildGenerationRequest(
       "2026-08-03_dragon-art",
-      { ...completeValues, resolution: "8K" },
+      { ...completeValues, aspectRatio: "3:4" },
       undefined,
     ),
-    /listed resolutions/,
+    /listed image shapes/,
   );
   assert.match(
     buildGenerationRequest(

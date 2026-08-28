@@ -1,5 +1,6 @@
 # Development dependencies
 bandit  # security linting for Python code
+pillow  # PNG fixtures and raw-save assertions in the Python test suite
 packaging  # version parsing/comparison helpers used by tooling/tests
 pyflakes  # static analysis lint checks
 pytest  # automated test runner

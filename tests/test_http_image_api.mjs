@@ -16,7 +16,7 @@ function makeRequest(overrides = {}) {
     prompt: "A dragon riding a bike",
     negativePrompt: "blurry text",
     aspectRatio: "1:1",
-    resolution: "2K",
+    resolution: "1K",
     outputCount: 2,
     preset: "balanced",
     reference: undefined,
@@ -30,7 +30,12 @@ function savedImage(overrides = {}) {
     sidecarUrl: "/gallery/2026-08-03_dragon-art/001.json",
     prompt: "A dragon riding a bike",
     negativePrompt: "blurry text",
-    settings: { aspectRatio: "1:1", resolution: "2K", outputCount: 2, preset: "balanced" },
+    settings: {
+      aspectRatio: "1:1",
+      resolution: "1K",
+      outputCount: 2,
+      preset: "balanced",
+    },
     createdAt: "2026-08-03T12:00:00.000Z",
     backendId: "fal-ai/nano-banana-pro",
     sourceImageUrl: undefined,
@@ -46,7 +51,7 @@ function jsonResponse(value, status = 200, statusText = "OK") {
   });
 }
 
-test("maps all five UI aspect ratios to Hermes image shapes", () => {
+test("maps every accepted aspect ratio to a Hermes image shape", () => {
   assert.equal(mapAspectRatioToHermesShape("1:1"), "square");
   assert.equal(mapAspectRatioToHermesShape("3:4"), "portrait");
   assert.equal(mapAspectRatioToHermesShape("9:16"), "portrait");
@@ -73,10 +78,37 @@ test("posts a normalized multipart request and returns saved image records", asy
   assert.ok(calls[0].init.body instanceof FormData);
   const formData = calls[0].init.body;
   assert.equal(formData.get("shape"), "square");
-  assert.equal(formData.get("resolution"), "2K");
+  assert.equal(formData.get("aspectRatio"), "1:1");
+  assert.equal(formData.get("resolution"), "1K");
   assert.equal(formData.get("outputCount"), "2");
   // The adapter's job is to carry composePrompt's output, not to restate its wording.
   assert.equal(formData.get("composedPrompt"), composePrompt(makeRequest()));
+});
+
+test("normalizes null optional metadata from an empty negative prompt", async () => {
+  const adapter = new HttpImageApi({
+    fetch: async function emptyOptionalMetadataFetch() {
+      return jsonResponse({
+        images: [
+          savedImage({
+            sidecarUrl: null,
+            prompt: null,
+            negativePrompt: null,
+            backendId: null,
+            sourceImageUrl: null,
+          }),
+        ],
+      });
+    },
+  });
+
+  const [image] = await adapter.generate(makeRequest({ negativePrompt: "" }));
+
+  assert.equal(image.sidecarUrl, undefined);
+  assert.equal(image.prompt, undefined);
+  assert.equal(image.negativePrompt, undefined);
+  assert.equal(image.backendId, undefined);
+  assert.equal(image.sourceImageUrl, undefined);
 });
 
 test("keeps local files and gallery images distinct in multipart reference fields", () => {
@@ -104,7 +136,13 @@ test("reads filesystem indexes, pairs sidecars, and safely encodes the session p
       if (url === "/gallery/2026-08-03_dragon-art/001.json") {
         return jsonResponse({
           prompt: "A dragon riding a bike",
-          settings: { aspectRatio: "1:1", resolution: "1K", outputCount: 1, preset: "balanced" },
+          settings: {
+            aspectRatio: "1:1",
+            resolution: "2K",
+            size: 512,
+            outputCount: 1,
+            preset: "balanced",
+          },
           createdAt: "2026-08-03T12:00:00.000Z",
         });
       }
@@ -122,6 +160,14 @@ test("reads filesystem indexes, pairs sidecars, and safely encodes the session p
   assert.equal(images.length, 2);
   assert.equal(images[0].imageUrl, "/gallery/2026-08-03_dragon-art/001.png");
   assert.equal(images[0].prompt, "A dragon riding a bike");
+  // Legacy sidecar: a pre-change 2K + size fixture must still parse so the
+  // card keeps its metadata and actions.
+  assert.deepEqual(images[0].settings, {
+    aspectRatio: "1:1",
+    resolution: "2K",
+    outputCount: 1,
+    preset: "balanced",
+  });
   assert.equal(images[1].sidecarUrl, undefined);
   assert.ok(calledUrls.includes("/gallery/2026-08-03_dragon-art/index.json"));
 });

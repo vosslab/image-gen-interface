@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  deriveImageDimensions,
-  hasUsableMetadata,
-  sortRecordsNewestFirst,
-} from "../src/gallery.ts";
+import { hasUsableMetadata, sortRecordsNewestFirst } from "../src/gallery.ts";
 
 function makeRecord(overrides = {}) {
   return {
@@ -35,19 +31,6 @@ test("sorts records newest first and retains source order for matching timestamp
     sorted.map((record) => record.imageUrl),
     ["/newer.png", "/first.png", "/second.png"],
   );
-});
-
-test("derives PhotoSwipe dimensions from aspect ratio and resolution", () => {
-  const wide = makeRecord({
-    settings: { ...makeRecord().settings, aspectRatio: "16:9", resolution: "2K" },
-  });
-  const tall = makeRecord({ settings: { ...makeRecord().settings, aspectRatio: "3:4" } });
-  assert.deepEqual(deriveImageDimensions(wide), { width: 2048, height: 1152 });
-  assert.deepEqual(deriveImageDimensions(tall), { width: 768, height: 1024 });
-  assert.deepEqual(deriveImageDimensions(makeRecord({ settings: undefined })), {
-    width: 1024,
-    height: 1024,
-  });
 });
 
 test("requires prompt and settings before metadata actions are enabled", () => {

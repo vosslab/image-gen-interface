@@ -2,22 +2,32 @@ import PhotoSwipeLightbox from "photoswipe/lightbox";
 
 import type { ImageRecord } from "./image_api";
 
-export interface ImageDimensions {
-  width: number;
-  height: number;
-}
-
 export interface GalleryCallbacks {
   onReusePrompt: (record: ImageRecord) => void;
   onUseAsReference: (record: ImageRecord) => void;
 }
 
-const RESOLUTION_LONG_EDGE: Record<"1K" | "2K" | "4K", number> = {
-  "1K": 1024,
-  "2K": 2048,
-  "4K": 4096,
-};
-const DEFAULT_DIMENSIONS: ImageDimensions = { width: 1024, height: 1024 };
+//============================================
+
+function copyTextToClipboard(text: string): boolean {
+  try {
+    const selection = document.createElement("textarea");
+    selection.value = text;
+    selection.setAttribute("readonly", "");
+    selection.className = "clipboard-helper";
+    const body = document.body;
+    if (body === null) {
+      return false;
+    }
+    body.append(selection);
+    selection.select();
+    const copied = document.execCommand("copy");
+    selection.remove();
+    return copied;
+  } catch (_error: unknown) {
+    return false;
+  }
+}
 
 //============================================
 
@@ -85,23 +95,18 @@ export class GalleryController {
   private renderEmptyState(): void {
     const empty = document.createElement("div");
     empty.className = "empty-gallery";
-    const spark = document.createElement("p");
-    spark.className = "spark";
-    spark.textContent = "*";
     const heading = document.createElement("h3");
-    heading.textContent = "Your first image will land here.";
+    heading.textContent = "Your first image will appear here.";
     const explanation = document.createElement("p");
-    explanation.textContent =
-      "Try a scene, a character, a poster, or something no one has seen before.";
-    empty.append(spark, heading, explanation);
+    explanation.textContent = "Write a prompt and generate; a session will start automatically.";
+    empty.append(heading, explanation);
     this.cards.append(empty);
   }
 
   private createCard(record: ImageRecord): HTMLElement {
     const card = document.createElement("article");
     card.className = "gallery-card";
-    const dimensions = deriveImageDimensions(record);
-    const preview = this.createPreview(record, dimensions);
+    const preview = this.createPreview(record);
     const details = document.createElement("div");
     details.className = "gallery-card-details";
     const prompt = document.createElement("p");
@@ -109,19 +114,17 @@ export class GalleryController {
     prompt.textContent = record.prompt ?? "Metadata unavailable";
     const metadata = document.createElement("p");
     metadata.className = "gallery-card-metadata";
-    metadata.textContent = describeRecord(record, dimensions);
+    metadata.textContent = describeRecord(record);
     const actions = this.createActions(record);
     details.append(prompt, metadata, actions);
     card.append(preview, details);
     return card;
   }
 
-  private createPreview(record: ImageRecord, dimensions: ImageDimensions): HTMLElement {
+  private createPreview(record: ImageRecord): HTMLElement {
     const link = document.createElement("a");
     link.className = "gallery-lightbox-link";
     link.href = record.imageUrl;
-    link.dataset.pswpWidth = String(dimensions.width);
-    link.dataset.pswpHeight = String(dimensions.height);
     link.setAttribute("aria-label", "Open image full size");
 
     const image = document.createElement("img");
@@ -190,10 +193,17 @@ export class GalleryController {
       await navigator.clipboard.writeText(prompt);
       this.feedback.textContent =
         "Prompt copied. Paste it into the prompt box whenever you are ready.";
+      return;
     } catch (_error: unknown) {
-      this.feedback.textContent =
-        "Your browser did not allow copying. Select the prompt text to copy it.";
+      // Fall back to the legacy textarea path, which works on plain-HTTP origins.
+      if (copyTextToClipboard(prompt)) {
+        this.feedback.textContent =
+          "Prompt copied. Paste it into the prompt box whenever you are ready.";
+        return;
+      }
     }
+    this.feedback.textContent =
+      "Your browser did not allow copying. Use Reuse prompt to place it in the prompt box.";
   }
 }
 
@@ -208,39 +218,6 @@ export function sortRecordsNewestFirst(records: readonly ImageRecord[]): ImageRe
     return item.record;
   });
   return sorted;
-}
-
-export function deriveImageDimensions(record: ImageRecord): ImageDimensions {
-  const settings = record.settings;
-  if (settings === undefined) {
-    return { ...DEFAULT_DIMENSIONS };
-  }
-
-  const [widthPart, heightPart] = settings.aspectRatio.split(":");
-  const ratioWidth = Number(widthPart);
-  const ratioHeight = Number(heightPart);
-  if (
-    !Number.isFinite(ratioWidth) ||
-    !Number.isFinite(ratioHeight) ||
-    ratioWidth <= 0 ||
-    ratioHeight <= 0
-  ) {
-    return { ...DEFAULT_DIMENSIONS };
-  }
-
-  const longEdge = RESOLUTION_LONG_EDGE[settings.resolution];
-  if (ratioWidth >= ratioHeight) {
-    const dimensions = {
-      width: longEdge,
-      height: Math.round((longEdge * ratioHeight) / ratioWidth),
-    };
-    return dimensions;
-  }
-  const dimensions = {
-    width: Math.round((longEdge * ratioWidth) / ratioHeight),
-    height: longEdge,
-  };
-  return dimensions;
 }
 
 export function hasUsableMetadata(record: ImageRecord): boolean {
@@ -267,7 +244,7 @@ function compareIndexedRecords(
   return originalOrder;
 }
 
-function describeRecord(record: ImageRecord, dimensions: ImageDimensions): string {
+function describeRecord(record: ImageRecord): string {
   if (!hasUsableMetadata(record)) {
     return "Metadata unavailable";
   }
@@ -275,7 +252,7 @@ function describeRecord(record: ImageRecord, dimensions: ImageDimensions): strin
   if (settings === undefined) {
     return "Metadata unavailable";
   }
-  const details = `${settings.aspectRatio} | ${settings.resolution} | ${dimensions.width} x ${dimensions.height}`;
+  const details = `${settings.aspectRatio} | ${settings.resolution}`;
   return details;
 }
 

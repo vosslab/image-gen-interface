@@ -71,7 +71,7 @@ dies with the image it describes.
   listing.
 - Build the prompt form: prompt textarea, optional negative prompt, Generate button, busy and error
   states.
-- Build the settings panel: aspect ratio, resolution, output count, optional reference image,
+- Build the settings panel: aspect ratio, output count, optional reference image,
   quality preset, endpoint base URL.
 - Compose the negative prompt into the structured instruction the backend expects
   (`Create: ... / Avoid including: ...`) inside the adapter, not the UI.

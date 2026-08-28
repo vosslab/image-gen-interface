@@ -1,9 +1,4 @@
-import {
-  deriveSessionName,
-  type ImageRecord,
-  type SessionRef,
-  type SessionStore,
-} from "./image_api";
+import { type ImageRecord, type SessionRef, type SessionStore } from "./image_api";
 
 export type SessionSelectedHandler = (
   session: SessionRef,
@@ -11,9 +6,6 @@ export type SessionSelectedHandler = (
 ) => Promise<void> | void;
 
 interface SessionBarElements {
-  heading: HTMLElement;
-  input: HTMLInputElement;
-  startButton: HTMLButtonElement;
   status: HTMLElement;
   history: HTMLElement;
   historyMessage: HTMLElement;
@@ -28,7 +20,6 @@ interface SessionBarElements {
  * the source of truth for both old sessions and their image records.
  */
 export class SessionBarController {
-  private currentSession: SessionRef | undefined;
   private readonly elements: SessionBarElements;
   private retryAction: (() => Promise<void>) | undefined;
 
@@ -38,19 +29,14 @@ export class SessionBarController {
     private readonly onSessionSelected: SessionSelectedHandler,
   ) {
     this.elements = findSessionBarElements(panel);
-    this.elements.startButton.addEventListener("click", () => {
-      void this.startNamedSession();
-    });
-    this.elements.input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        void this.startNamedSession();
-      }
-    });
     this.elements.refreshButton.addEventListener("click", () => {
       void this.refresh();
     });
     void this.refresh();
+  }
+
+  public setGeneratedSession(session: SessionRef): void {
+    this.setStatus(`Current session: ${session.displayName}`);
   }
 
   public async refresh(): Promise<void> {
@@ -66,50 +52,12 @@ export class SessionBarController {
     }
   }
 
-  private async startNamedSession(): Promise<void> {
-    let sessionName: string;
-    try {
-      sessionName = deriveSessionName(this.elements.input.value);
-    } catch (error: unknown) {
-      this.setStatus(errorMessage(error, "Enter a session name with letters or numbers."));
-      this.elements.input.focus();
-      return;
-    }
-
-    const displayName = this.elements.input.value.trim();
-    const session: SessionRef = {
-      name: sessionName,
-      displayName,
-      createdAt: sessionName.slice(0, 10),
-    };
-    await this.activateNewSession(session);
-  }
-
-  private async activateNewSession(session: SessionRef): Promise<void> {
-    this.clearRetry();
-    this.setStatus(`Starting ${session.displayName}...`);
-    this.setBusy(true);
-    this.currentSession = session;
-    this.renderCurrentSession();
-    try {
-      await this.onSessionSelected(session, []);
-      this.clearRetry();
-      this.setStatus(`${session.displayName} is ready for your first image.`);
-    } catch (error: unknown) {
-      this.setStatus(errorMessage(error, "Could not start that session."));
-    } finally {
-      this.setBusy(false);
-    }
-  }
-
   private async openSession(session: SessionRef): Promise<void> {
     this.clearRetry();
     this.setStatus(`Opening ${session.displayName}...`);
     this.setBusy(true);
     try {
       const records = await this.sessionStore.listImages(session.name);
-      this.currentSession = session;
-      this.renderCurrentSession();
       await this.onSessionSelected(session, records);
       this.clearRetry();
       const imageNoun = records.length === 1 ? "image" : "images";
@@ -136,7 +84,7 @@ export class SessionBarController {
     this.elements.history.dataset.state = sessionCount === 0 ? "empty" : "ready";
     this.elements.historyMessage.textContent =
       sessionCount === 0
-        ? "No past sessions yet. Start one above and your images will be easy to find."
+        ? "No past sessions yet. Generate an image and one will be created automatically."
         : "Pick a past session to reopen it.";
   }
 
@@ -169,15 +117,6 @@ export class SessionBarController {
     return item;
   }
 
-  private renderCurrentSession(): void {
-    const session = this.currentSession;
-    if (session === undefined) {
-      this.elements.heading.textContent = "Start a session";
-      return;
-    }
-    this.elements.heading.textContent = `Current session: ${session.displayName}`;
-  }
-
   private renderRetryButton(): void {
     const retryAction = this.retryAction;
     if (retryAction === undefined) {
@@ -203,7 +142,6 @@ export class SessionBarController {
   }
 
   private setBusy(isBusy: boolean): void {
-    this.elements.startButton.disabled = isBusy;
     this.elements.refreshButton.disabled = isBusy;
     this.elements.history.setAttribute("aria-busy", String(isBusy));
   }
@@ -214,9 +152,6 @@ export function sortSessionsNewestFirst(sessions: readonly SessionRef[]): Sessio
 }
 
 function findSessionBarElements(panel: HTMLElement): SessionBarElements {
-  const heading = requireElement(panel, "#session-heading", HTMLHeadingElement);
-  const input = requireElement(panel, "#session-name", HTMLInputElement);
-  const startButton = requireElement(panel, ".session-controls button", HTMLButtonElement);
   const status = requireElement(panel, "#session-state", HTMLParagraphElement);
 
   const history = document.createElement("section");
@@ -238,9 +173,6 @@ function findSessionBarElements(panel: HTMLElement): SessionBarElements {
   panel.append(history);
 
   return {
-    heading,
-    input,
-    startButton,
     status,
     history,
     historyMessage,

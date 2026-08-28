@@ -26,7 +26,8 @@ Reviewers should accept the intended scale. Stale-listing reconciliation, resuma
 
 - Build the TypeScript application shell, responsive styling, and accessible controls.
 - Add mock and live implementations of image generation and session listing.
-- Expose prompt, negative prompt, aspect ratio, resolution, output count, quality preset, and reference-image controls.
+- Expose prompt, negative prompt, aspect ratio, output count, quality preset, and
+  reference-image controls.
 - Implement server-backed named sessions and gallery history.
 - Add full-size PhotoSwipe viewing, downloads, prompt reuse, clipboard copy, and reference reuse.
 - Complete the real backend connection and verify it through the UI.
@@ -56,8 +57,10 @@ Reviewers should accept the intended scale. Stale-listing reconciliation, resuma
 ### Defaults
 
 - Session: user-supplied display name converted to `<YYYY-MM-DD>_<ascii-slug>`.
-- Aspect ratio: `1:1`, with `3:4`, `4:3`, `9:16`, and `16:9` alternatives.
-- Resolution: `1K`, with `2K` and `4K` alternatives.
+- Aspect ratio: `1:1`, with `9:16` and `16:9` alternatives (only what the pipeline
+  delivers; `3:4`/`4:3` remain readable in legacy sidecars but are not offered).
+- Resolution: fixed `1K`, no alternatives offered (the FAL tier enum is `1K`/`2K`/`4K`,
+  but generation stays pinned to `1K`; legacy sidecars with any tier still parse).
 - Output count: `1`, selectable from 1 through 4.
 - Preset: `balanced`, with `creative` and `precise` alternatives.
 - Reference: either a local upload or an existing gallery image.
@@ -68,8 +71,8 @@ Reviewers should accept the intended scale. Stale-listing reconciliation, resuma
 Create stable contracts in `src/image_api.ts`:
 
 ```typescript
-type AspectRatio = "1:1" | "3:4" | "4:3" | "9:16" | "16:9";
-type Resolution = "1K" | "2K" | "4K";
+type AspectRatio = "1:1" | "9:16" | "16:9";
+type Resolution = "1K";
 type GenerationPreset = "creative" | "balanced" | "precise";
 
 interface GenerationRequest {

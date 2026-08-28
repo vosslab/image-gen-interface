@@ -1,17 +1,11 @@
 /*
  * Selector contract:
- * - src/index.html:29 provides the Session name input and line 38 Start session button.
- * - src/prompt_form.ts:278 provides the Prompt textbox and line 289 Generate image button.
+ * - src/index.html provides the session history landmark.
+ * - src/prompt_form.ts provides the Prompt textbox and Generate image button.
  * - src/gallery.ts:125 provides Open image full size; lines 140-180 provide gallery actions.
  * - src/session_bar.ts:162 provides Open past session <name> buttons.
  */
 import { expect, test, type Page } from "@playwright/test";
-
-async function startSession(page: import("@playwright/test").Page, name: string): Promise<void> {
-  await page.getByLabel("Session name").fill(name);
-  await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page.getByRole("heading", { name: `Current session: ${name}` })).toBeVisible();
-}
 
 function captureConsoleErrors(page: Page): string[] {
   const consoleErrors: string[] = [];
@@ -29,13 +23,20 @@ test("journey: generate two images and inspect one full size", async ({ page }, 
   page.on("pageerror", (error) => pageErrors.push(error));
 
   await page.goto("/?adapter=mock");
-  await startSession(page, "Neon dragon ideas");
+  await expect(page.getByRole("button", { name: "Start session" })).toHaveCount(0);
   await page.getByLabel("Prompt").fill("A tiny dragon riding a skateboard through a neon city");
   await page.getByText("Image settings", { exact: true }).click();
-  await page.getByLabel("How many images").selectOption("2");
+  await page.getByLabel("Outputs").selectOption("2");
   await page.getByRole("button", { name: "Generate image" }).click();
   await expect(page.locator(".gallery-card")).toHaveCount(2);
+  await expect(page.locator("#session-state")).toContainText("Current session:");
+  await expect(
+    page.getByRole("button", { name: /Open past session a tiny dragon riding/ }),
+  ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("01_two_images.png"), fullPage: true });
+
+  await page.getByRole("button", { name: "Copy prompt" }).first().click();
+  await expect(page.locator(".gallery-feedback")).toContainText("Prompt copied.");
 
   await page.getByRole("link", { name: "Open image full size" }).first().click();
   await expect(page.locator(".pswp")).toBeVisible();
@@ -57,6 +58,38 @@ test("journey: generate two images and inspect one full size", async ({ page }, 
   expect(consoleErrors).toHaveLength(0);
 });
 
+test("journey: copy prompt falls back when the clipboard API is blocked", async ({
+  page,
+}, testInfo) => {
+  const pageErrors: Error[] = [];
+  const consoleErrors = captureConsoleErrors(page);
+  page.on("pageerror", (error) => pageErrors.push(error));
+
+  await page.goto("/?adapter=mock");
+  await page.getByLabel("Prompt").fill("A tiny dragon riding a skateboard through a neon city");
+  await page.getByRole("button", { name: "Generate image" }).click();
+  await expect(page.locator(".gallery-card")).toHaveCount(1);
+
+  // Simulate the plain-HTTP origin case where the Clipboard API rejects.
+  await page.evaluate((): void => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException("denied", "NotAllowedError")) },
+    });
+    document.execCommand = (): boolean => false;
+  });
+  await page.getByRole("button", { name: "Copy prompt" }).first().click();
+  await expect(page.locator(".gallery-feedback")).toContainText(
+    "Your browser did not allow copying. Use Reuse prompt to place it in the prompt box.",
+  );
+
+  await page.getByRole("button", { name: "Reuse prompt" }).first().click();
+  await expect(page.getByLabel("Prompt")).toHaveValue(/A tiny dragon riding a skateboard/);
+  await page.screenshot({ path: testInfo.outputPath("04_copy_fallback.png"), fullPage: true });
+  expect(pageErrors).toHaveLength(0);
+  expect(consoleErrors).toHaveLength(0);
+});
+
 test("journey: reopen a seed session, reuse its prompt, and choose a reference", async ({
   page,
 }, testInfo) => {
@@ -66,9 +99,9 @@ test("journey: reopen a seed session, reuse its prompt, and choose a reference",
 
   await page.goto("/?adapter=mock");
   await page.getByRole("button", { name: "Open past session Lab safety icons" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Current session: Lab safety icons" }),
-  ).toBeVisible();
+  await expect(page.locator("#session-state")).toContainText(
+    "Lab safety icons is open with 2 images.",
+  );
   await expect(page.locator(".gallery-card")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Reuse prompt" }).first().click();
@@ -88,7 +121,6 @@ test("journey: a mock error preserves the prompt and the next try recovers", asy
   page.on("pageerror", (error) => pageErrors.push(error));
 
   await page.goto("/?adapter=mock");
-  await startSession(page, "Recovery sketches");
   const prompt = page.getByLabel("Prompt");
   await prompt.fill("mock failure spaceship");
   await page.getByRole("button", { name: "Generate image" }).click();
@@ -124,7 +156,7 @@ test("responsive: every target width keeps the main controls visible and within 
     const page = await context.newPage();
     const consoleErrors = captureConsoleErrors(page);
     await page.goto("/?adapter=mock");
-    await expect(page.getByRole("button", { name: "Start session" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sessions", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Generate image" })).toBeVisible();
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

@@ -4,6 +4,7 @@ import {
   type ImageRecord,
   type SessionRef,
   type SessionStore,
+  sessionReferenceFromName,
   validateGenerationRequest,
 } from "./image_api";
 
@@ -67,10 +68,8 @@ export class MockImageApi implements ImageApi, SessionStore {
       return existing;
     }
 
-    const createdAt = sessionName.slice(0, 10);
-    const displayName = sessionName.slice(11).replace(/-/g, " ");
     const session: MockSession = {
-      ref: { name: sessionName, displayName, createdAt },
+      ref: sessionReferenceFromName(sessionName),
       images: [],
     };
     this.sessions.set(sessionName, session);

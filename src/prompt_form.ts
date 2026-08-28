@@ -1,10 +1,10 @@
 import {
-  ASPECT_RATIOS,
   defaultGenerationSettings,
+  deriveAutomaticSession,
+  GENERATABLE_ASPECT_RATIOS,
   GENERATION_PRESETS,
   MAX_OUTPUT_COUNT,
   MIN_OUTPUT_COUNT,
-  RESOLUTIONS,
   validateGenerationRequest,
   type AspectRatio,
   type GenerationRequest,
@@ -23,7 +23,6 @@ interface PromptFormElements {
   prompt: HTMLTextAreaElement;
   negativePrompt: HTMLTextAreaElement;
   aspectRatio: HTMLSelectElement;
-  resolution: HTMLSelectElement;
   outputCount: HTMLSelectElement;
   preset: HTMLSelectElement;
   referenceInput: HTMLInputElement;
@@ -111,7 +110,7 @@ export function createPromptForm(
       sessionName = nextSessionName;
       showStatus(
         sessionName === undefined
-          ? "Start or open a session, then write an idea to generate an image."
+          ? "Write an idea and your session will start automatically."
           : `Ready to add an image to this session.`,
         false,
       );
@@ -132,35 +131,33 @@ export function buildGenerationRequest(
     prompt: string;
     negativePrompt: string;
     aspectRatio: string;
-    resolution: string;
     outputCount: string;
     preset: string;
   },
   reference: File | ImageRecord | undefined,
 ): GenerationRequest | string {
-  if (sessionName === undefined || sessionName.length === 0) {
-    return "Start or open a session first, then try Generate again.";
-  }
   if (values.prompt.trim().length === 0) {
     return "Write what you want to make in the Prompt box, then try Generate again.";
   }
 
-  if (!isSupportedValue(values.aspectRatio, ASPECT_RATIOS)) {
+  const resolvedSessionName =
+    sessionName === undefined || sessionName.length === 0
+      ? deriveAutomaticSession(values.prompt).name
+      : sessionName;
+
+  if (!isSupportedValue(values.aspectRatio, GENERATABLE_ASPECT_RATIOS)) {
     return "Choose one of the listed image shapes, then try Generate again.";
-  }
-  if (!isSupportedValue(values.resolution, RESOLUTIONS)) {
-    return "Choose one of the listed resolutions, then try Generate again.";
   }
   if (!isSupportedValue(values.preset, GENERATION_PRESETS)) {
     return "Choose Creative, Balanced, or Precise, then try Generate again.";
   }
 
   const request: GenerationRequest = {
-    sessionName,
+    sessionName: resolvedSessionName,
     prompt: values.prompt,
-    negativePrompt: values.negativePrompt,
+    negativePrompt: values.negativePrompt.trim(),
     aspectRatio: values.aspectRatio,
-    resolution: values.resolution,
+    resolution: "1K",
     outputCount: Number(values.outputCount),
     preset: values.preset,
     reference,
@@ -196,7 +193,6 @@ function buildRequest(
       prompt: elements.prompt.value,
       negativePrompt: elements.negativePrompt.value,
       aspectRatio: elements.aspectRatio.value,
-      resolution: elements.resolution.value,
       outputCount: elements.outputCount.value,
       preset: elements.preset.value,
     },
@@ -215,7 +211,6 @@ function findElements(root: HTMLElement): PromptFormElements {
     prompt: requireElement(root, "#prompt", isTextArea),
     negativePrompt: requireElement(root, "#negative-prompt", isTextArea),
     aspectRatio: requireElement(root, "#aspect-ratio", isSelect),
-    resolution: requireElement(root, "#resolution", isSelect),
     outputCount: requireElement(root, "#output-count", isSelect),
     preset: requireElement(root, "#generation-preset", isSelect),
     referenceInput: requireElement(root, "#reference-image", isFileInput),
@@ -258,8 +253,8 @@ function isHtmlElement(element: Element): element is HTMLElement {
   return element instanceof HTMLElement;
 }
 
-function isSupportedValue<Value extends string>(
-  value: string,
+function isSupportedValue<Value extends string | number>(
+  value: string | number,
   supportedValues: readonly Value[],
 ): value is Value {
   return supportedValues.some((supportedValue) => supportedValue === value);
@@ -271,22 +266,21 @@ function renderPromptForm(settings: ReturnType<typeof defaultGenerationSettings>
     (_, index) => MIN_OUTPUT_COUNT + index,
   );
   return `<div class="section-heading">
-    <div><p class="eyebrow">THE GOOD STUFF</p><h2 id="prompt-heading">Describe your image</h2></div>
-    <p class="shortcut" aria-label="Keyboard shortcut">Ctrl + Enter to generate</p>
+    <div><p class="section-label">Generator</p><h2 id="prompt-heading">Create an image</h2></div>
+    <p class="shortcut" aria-label="Keyboard shortcut">Ctrl + Enter</p>
   </div>
   <label for="prompt">Prompt</label>
-  <textarea id="prompt" name="prompt" rows="5" placeholder="A tiny dragon riding a skateboard through a neon city at sunset..."></textarea>
-  <label for="negative-prompt">Things to avoid <span>(optional)</span></label>
-  <textarea id="negative-prompt" name="negative-prompt" rows="2" placeholder="Blurry faces, extra limbs, boring backgrounds..."></textarea>
+  <textarea id="prompt" name="prompt" rows="6" placeholder="Describe the subject, setting, composition, lighting, and style..."></textarea>
+  <label for="negative-prompt">Avoid <span>(optional)</span></label>
+  <textarea id="negative-prompt" name="negative-prompt" rows="2" placeholder="Elements you do not want in the image"></textarea>
   <details><summary>Image settings</summary><div class="setting-grid">
-    <label for="aspect-ratio">Shape <select id="aspect-ratio" name="aspect-ratio">${selectOptions(ASPECT_RATIOS, settings.aspectRatio, shapeLabel)}</select></label>
-    <label for="resolution">Resolution <select id="resolution" name="resolution">${selectOptions(RESOLUTIONS, settings.resolution)}</select></label>
-    <label for="output-count">How many images <select id="output-count" name="output-count">${selectOptions(outputOptions, settings.outputCount)}</select></label>
-    <label for="generation-preset">Style approach <select id="generation-preset" name="generation-preset">${selectOptions(GENERATION_PRESETS, settings.preset)}</select></label>
-    <label for="reference-image">Reference image <input id="reference-image" name="reference-image" type="file" accept="image/*" /></label>
+    <label for="aspect-ratio">Aspect ratio <select id="aspect-ratio" name="aspect-ratio">${selectOptions(GENERATABLE_ASPECT_RATIOS, settings.aspectRatio, shapeLabel)}</select></label>
+    <label for="output-count">Outputs <select id="output-count" name="output-count">${selectOptions(outputOptions, settings.outputCount)}</select></label>
+    <label class="reference-input" for="reference-image">Reference <input id="reference-image" name="reference-image" type="file" accept="image/png,image/jpeg,image/webp" /></label>
   </div></details>
-  <div class="reference-summary"><p id="reference-summary" role="status"></p><button id="clear-reference" class="secondary-button tap-target" type="button">Clear reference</button></div>
-  <div class="generate-row"><p id="generation-status" role="status" aria-live="polite">Pick a session, write an idea, then make it real.</p><button id="generate-image" class="generate-button tap-target" type="button">Generate image</button></div>`;
+  <select id="generation-preset" name="generation-preset" hidden>${selectOptions(GENERATION_PRESETS, settings.preset)}</select>
+  <div class="reference-summary"><p id="reference-summary" role="status"></p><button id="clear-reference" class="secondary-button tap-target" type="button">Clear</button></div>
+  <div class="generate-row"><p id="generation-status" role="status" aria-live="polite">Your first image starts a new session automatically.</p><button id="generate-image" class="generate-button tap-target" type="button">Generate image</button></div>`;
 }
 
 function selectOptions<Value extends string | number>(

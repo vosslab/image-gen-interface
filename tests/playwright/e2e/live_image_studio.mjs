@@ -1,9 +1,11 @@
 /*
  * Live selector contract:
- * - src/index.html:29 provides Session name and line 38 Start session.
- * - src/prompt_form.ts:278-289 provides Prompt, settings, and Generate image.
- * - src/gallery.ts:140-180 provides Download and Use as reference actions.
- * - src/session_bar.ts:162 provides Open past session <name> controls.
+ * - The first generation auto-creates a session from the prompt's first six
+ *   words (deriveAutomaticSession); there is no session-name input.
+ * - src/prompt_form.ts provides Prompt, settings, and Generate image.
+ * - src/gallery.ts provides Download and Use as reference actions.
+ * - src/session_bar.ts provides Open past session <name> controls and the
+ *   "Current session: <name>" status text.
  *
  * Submission contract: this walkthrough sends three browser generation
  * submissions requesting four images total: one text prompt, one
@@ -53,22 +55,11 @@ function parseBaseUrl(argumentsList) {
   return baseUrl;
 }
 
-function sessionNames(date) {
-  const timestamp = date.toISOString().replace(/[:.]/g, "-");
-  const displayName = `Live Nano Banana ${timestamp}`;
-  const slug = displayName
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const year = String(date.getFullYear()).padStart(4, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const folderName = `${year}-${month}-${day}_${slug}`;
-  const reopenedDisplayName = folderName.slice(11).replace(/-/g, " ");
-  return { displayName, reopenedDisplayName };
-}
+// The first generation auto-creates the session from the prompt's first six
+// words (see deriveAutomaticSession), so the reopened display name is derived
+// from the fixed first prompt rather than a user-supplied session name.
+const FIRST_PROMPT = "A bright tiny robot exploring a mossy forest";
+const REOPENED_DISPLAY_NAME = "a bright tiny robot exploring a";
 
 async function generateAndWait(page, expectedCardCount) {
   await page.getByRole("button", { name: "Generate image" }).click();
@@ -84,7 +75,6 @@ async function generateAndWait(page, expectedCardCount) {
 
 async function main() {
   const baseUrl = parseBaseUrl(process.argv.slice(2));
-  const names = sessionNames(new Date());
   const artifactDirectory = resolve(REPO_ROOT, "test-results", "live_image_studio");
   await mkdir(artifactDirectory, { recursive: true });
 
@@ -109,14 +99,11 @@ async function main() {
 
   try {
     await page.goto(baseUrl.href, { waitUntil: "domcontentloaded" });
-    await page.getByLabel("Session name").fill(names.displayName);
-    await page.getByRole("button", { name: "Start session" }).click();
-    await page
-      .getByRole("heading", { name: `Current session: ${names.displayName}` })
-      .waitFor({ state: "visible" });
-
-    await page.getByLabel("Prompt").fill("A bright tiny robot exploring a mossy forest");
+    await page.getByLabel("Prompt").fill(FIRST_PROMPT);
     await generateAndWait(page, 1);
+    await page
+      .getByText(`Current session: ${REOPENED_DISPLAY_NAME}`, { exact: true })
+      .waitFor({ state: "visible" });
 
     const firstCard = page.locator(".gallery-card").first();
     await firstCard.getByRole("button", { name: "Use as reference" }).click();
@@ -125,7 +112,7 @@ async function main() {
     await generateAndWait(page, 2);
 
     await page.getByText("Image settings", { exact: true }).click();
-    await page.getByLabel("How many images").selectOption(MULTI_OUTPUT_COUNT);
+    await page.getByLabel("Outputs").selectOption(MULTI_OUTPUT_COUNT);
     await page.getByLabel("Prompt").fill("A spectacular rainbow skate park floating over Chicago");
     await generateAndWait(page, 4);
 
@@ -152,13 +139,11 @@ async function main() {
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page
-      .getByRole("button", { name: `Open past session ${names.reopenedDisplayName}` })
+      .getByRole("button", { name: `Open past session ${REOPENED_DISPLAY_NAME}` })
       .waitFor({ state: "visible" });
+    await page.getByRole("button", { name: `Open past session ${REOPENED_DISPLAY_NAME}` }).click();
     await page
-      .getByRole("button", { name: `Open past session ${names.reopenedDisplayName}` })
-      .click();
-    await page
-      .getByRole("heading", { name: `Current session: ${names.reopenedDisplayName}` })
+      .getByText(`${REOPENED_DISPLAY_NAME} is open with 4 images.`, { exact: true })
       .waitFor({ state: "visible" });
     await page.waitForFunction(() => document.querySelectorAll(".gallery-card").length === 4);
     const reopenedCardCount = await page.locator(".gallery-card").count();
@@ -177,7 +162,7 @@ async function main() {
       throw new Error(`Browser console errors: ${consoleErrors.join(" | ")}`);
     }
     console.log(
-      `PASS: live walkthrough completed with ${GENERATION_SUBMISSIONS} browser generation submissions requesting 4 images total for ${names.displayName}. Provider billing depends on the backend and model.`,
+      `PASS: live walkthrough completed with ${GENERATION_SUBMISSIONS} browser generation submissions requesting 4 images total in session "${REOPENED_DISPLAY_NAME}". Provider billing depends on the backend and model.`,
     );
   } finally {
     await browser.close();

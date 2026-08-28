@@ -1,107 +1,115 @@
 # Usage
 
-Image Studio is a teenager-friendly LAN image playground with prompt controls and a gallery, built
-around filesystem-backed sessions that a same-origin service supplies. The built UI defaults to the
-same-origin live adapter, which is not yet verified against a running service; `?adapter=mock`
-selects the deterministic local playground instead.
+Image Studio is a compact LAN workspace for prompt-based generation and filesystem-backed image
+sessions. The normal URL uses the open trusted-LAN same-origin service; `?adapter=mock` selects the
+deterministic development adapter.
 
-## Start the app
+## Generate an image
 
-Serve the built site from the repository root:
+1. Describe the subject, composition, setting, lighting, and style in **Prompt**.
+2. Optionally add unwanted elements under **Avoid**.
+3. Open **Image settings** to choose framing, output count, or a reference image.
+4. Select **Generate image** or press `Ctrl+Enter`.
+
+The first generation starts a filesystem session automatically, using a short prompt-derived name
+and timestamp. Further generations stay in that session. Use **Past sessions** to load an existing
+session and continue working in it; session setup is never a prerequisite for creating an image.
+
+Generation always runs at Nano Banana Pro's fixed `1K` tier (the Hermes tool does not forward a
+resolution override). The stored image is the provider's raw output, saved byte-for-byte with no
+server-side scaling or cropping. Only the three ratios the pipeline can deliver unmodified are
+offered, and each maps to exactly the Hermes shape sent to the model:
+
+| UI ratio | Hermes shape |
+| --- | --- |
+| `1:1` | `square` |
+| `9:16` | `portrait` |
+| `16:9` | `landscape` |
+
+Generation is serialized. A second request made while one is running receives `429`, which avoids
+overlapping paid calls and sequence-number races.
+
+## Work with the gallery
+
+Each card provides four compact actions:
+
+- **Download** saves the persistent same-origin image.
+- **Copy prompt** copies its original prompt.
+- **Reuse prompt** moves its prompt back into the composer.
+- **Use as reference** selects the image for the next generation.
+
+Select an image to open the full-size lightbox. A session can be reopened after the browser or
+service restarts because the gallery is derived from persisted files rather than browser storage.
+
+## Production access
+
+The live service is `http://aella.local:8083` and requires no login. The unit listens only on
+aella's LAN address, and the browser bundle contains no provider key, Hermes token, or editable
+upstream endpoint. Anyone who can reach the LAN service can submit paid requests; do not expose it
+outside the trusted network.
+
+## Persistent storage
+
+Production sessions are stored below:
+
+```text
+~/.local/share/image-studio/gallery/
+  YYYY-MM-DD_prompt-slug-at-HHMMSS/
+    001_prompt-stem.png
+    001_prompt-stem.json
+```
+
+The server downloads the temporary provider result before returning to the browser. Each sidecar
+records the original prompt, optional avoid text, UI settings, UTC creation time, pinned backend ID,
+and whether a reference image was used.
+
+## Same-origin HTTP contract
+
+| Request | Response |
+| --- | --- |
+| `GET /health` | Status and pinned model |
+| `GET /gallery/index.json` | Open session directory index |
+| `GET /gallery/<session>/index.json` | Open image and sidecar filenames |
+| `GET /gallery/<session>/<file>` | Open persistent image or JSON sidecar |
+| `POST /api/generate` | Open persisted `ImageRecord` array |
+
+`POST /api/generate` accepts bounded `multipart/form-data` fields:
+
+| Field | Value |
+| --- | --- |
+| `sessionName` | `YYYY-MM-DD_ascii-slug` |
+| `prompt` | Original prompt |
+| `negativePrompt` | Optional avoid text |
+| `composedPrompt` | Prompt plus selected treatment |
+| `aspectRatio` | One of the three generatable ratios (`1:1`, `9:16`, `16:9`) |
+| `shape` | `square`, `portrait`, or `landscape` |
+| `resolution` | `1K` |
+| `outputCount` | `1` through `4` |
+| `preset` | `creative`, `balanced`, or `precise` (default `balanced`; the UI sends `balanced`) |
+
+A local upload is sent as `referenceFile`; an existing card is sent as `referenceImageUrl`. The
+server accepts at most one, validates type and size, and passes a server-local file path to the
+Hermes `image_generate` tool.
+
+## Mock mode
+
+Start the static development server:
 
 ```bash
 ./run_web_server.sh
 ```
 
-The script builds `dist/` and prints the local address. To use the mock without a backend, open
-that printed address with `?adapter=mock`. To choose a predictable port first:
+Append `?adapter=mock` to the printed URL. Mock mode has seeded sessions, deterministic generated
+records, and a documented failure trigger. It never contacts Hermes or incurs provider usage.
+
+## Service operations
 
 ```bash
-PORT=8123 ./run_web_server.sh
+systemctl --user status image-studio.service
+journalctl --user -u image-studio.service
+systemctl --user restart image-studio.service
 ```
 
-The mock has seeded sessions and produces deterministic gallery records. It is the supported
-local UI/demo mode and does not make a paid request.
-
-## Generate and browse
-
-- Enter a prompt, optional negative prompt, and a session name.
-- Choose one of five display ratios, `1K`, `2K`, or `4K`, one to four outputs, and a preset.
-- Add a local reference image or reuse an existing gallery image as a reference.
-- Select a past session to reopen its gallery. Use a card's reuse action to put its prompt back
-  into the composer, or open the image in the lightbox.
-- If generation fails, the composer keeps its input and exposes recovery feedback. In mock mode,
-  its documented simulated failure flow is safe to use.
-
-The external service receives the three Hermes shapes below. The frontend keeps five choices so
-the teenager can choose a familiar framing while Hermes handles its native model mapping.
-
-| UI ratio | `shape` field |
-| --- | --- |
-| `1:1` | `square` |
-| `3:4`, `9:16` | `portrait` |
-| `4:3`, `16:9` | `landscape` |
-
-## Live adapter contract
-
-In normal mode the frontend uses `HttpImageApi` and sends no authorization header, provider URL,
-or credential. Its same-origin service must implement the following normalized contract.
-
-| Request | Required response |
-| --- | --- |
-| `GET /gallery/index.json` | `{ "entries": ["YYYY-MM-DD_ascii-slug", ...] }` |
-| `GET /gallery/<session>/index.json` | `{ "entries": ["image.png", "image.json", ...] }` |
-| `GET /gallery/<session>/<image>.json` | Optional: a `200` sidecar object when the file exists |
-| `POST /api/generate` | `{ "images": [ImageRecord, ...] }` after images are saved |
-
-Session names must match `YYYY-MM-DD_ascii-slug`. Each session index lists filenames only.
-Image filenames may be `.png`, `.jpg`, `.jpeg`, or `.webp`; a same-basename `.json` is its
-optional sidecar. The UI lists images even when a sidecar is missing.
-
-`POST /api/generate` is `multipart/form-data` with these text fields:
-
-| Field | Value |
-| --- | --- |
-| `sessionName` | Session folder name |
-| `prompt` | Original prompt text |
-| `negativePrompt` | Original negative prompt text, possibly empty |
-| `composedPrompt` | Prompt plus the selected preset instruction |
-| `shape` | `square`, `portrait`, or `landscape` |
-| `resolution` | `1K`, `2K`, or `4K` |
-| `outputCount` | `1` through `4`, serialized as text |
-| `preset` | `creative`, `balanced`, or `precise` |
-
-For a local upload, add the file as `referenceFile`. For an existing gallery card, send its URL
-as `referenceImageUrl`. Send at most one of those reference fields. The proxy converts and stores
-`referenceFile` as a `data:image/...` URL or a server-accessible HTTP/local path that Hermes
-supports, then passes that value through Hermes `image_url` or `reference_image_urls`; it must not
-forward the browser multipart upload directly to the Hermes API. The backend maps this normalized
-request to Hermes without proxying browser credentials or exposing its upstream URL.
-
-Every `ImageRecord` in the POST response has non-empty `imageUrl` and `createdAt`. It may also
-include `sidecarUrl`, `prompt`, `negativePrompt`, `settings`, `backendId`, and `sourceImageUrl`.
-When present, `settings` is `{ "aspectRatio", "resolution", "outputCount", "preset" }` using
-the UI values above. The sidecar uses `prompt`, `createdAt`, and `settings` as required fields;
-`negativePrompt`, `backendId`, and `sourceImageUrl` are optional. Persist the copied image and
-sidecar before returning: Hermes provider URLs are temporary and are not durable gallery URLs.
-
-## Live walkthrough
-
-After the external proxy and persistence layer are running on the same computer, execute the
-paid browser check through the single Playwright front door:
-
-```bash
-./run_playwright_tests.sh --live --base-url http://127.0.0.1:PORT
-```
-
-The `--live` mode accepts only a loopback URL. It uses the default live adapter and makes three
-browser generation submissions; the third asks for two outputs, for four requested images total.
-Provider operations and billing depend on the external adapter and selected model. Do not run it
-before the backend can save images, sidecars, and indexes.
-
-## Known gaps
-
-- TODO: The user's Nous integration agent must validate the actual Hermes tool response and map
-  it to this normalized contract without inventing an unverified provider response shape.
-- TODO: Capture live evidence for reference-image editing with the selected
-  `fal-ai/nano-banana-pro` configuration.
+The production server verifies at every startup that Hermes registers `image_generate` and selects
+`fal-ai/nano-banana-pro`. A mismatched model stops the service instead of silently spending against
+a different backend.

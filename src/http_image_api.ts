@@ -9,6 +9,7 @@ import {
   composePrompt,
   pairDirectoryEntries,
   parseSidecar,
+  sessionReferenceFromName,
   validateGenerationRequest,
 } from "./image_api";
 
@@ -39,6 +40,7 @@ export interface GenerateRequestWire {
   negativePrompt: string;
   composedPrompt: string;
   shape: HermesImageShape;
+  aspectRatio: AspectRatio;
   resolution: GenerationSettings["resolution"];
   outputCount: number;
   preset: GenerationSettings["preset"];
@@ -126,6 +128,7 @@ export function createGenerationFormData(request: GenerationRequest): FormData {
     negativePrompt: request.negativePrompt,
     composedPrompt: composePrompt(request),
     shape: mapAspectRatioToHermesShape(request.aspectRatio),
+    aspectRatio: request.aspectRatio,
     resolution: request.resolution,
     outputCount: request.outputCount,
     preset: request.preset,
@@ -146,6 +149,7 @@ function appendWireFields(formData: FormData, request: GenerateRequestWire): voi
   formData.set("negativePrompt", request.negativePrompt);
   formData.set("composedPrompt", request.composedPrompt);
   formData.set("shape", request.shape);
+  formData.set("aspectRatio", request.aspectRatio);
   formData.set("resolution", request.resolution);
   formData.set("outputCount", String(request.outputCount));
   formData.set("preset", request.preset);
@@ -237,11 +241,11 @@ function parseGalleryIndex(value: unknown, label: string): GalleryIndexWire {
 }
 
 function parseSessionReference(entry: string): SessionRef {
-  assertSessionName(entry);
-  const createdAt = entry.slice(0, 10);
-  const displayName = entry.slice(11).replace(/-/g, " ");
-  const session: SessionRef = { name: entry, displayName, createdAt };
-  return session;
+  try {
+    return sessionReferenceFromName(entry);
+  } catch {
+    throw new Error(`Invalid session folder name "${entry}" in gallery index.`);
+  }
 }
 
 function assertSessionName(value: string): void {
@@ -312,7 +316,7 @@ function optionalSettings(value: unknown): GenerationSettings | undefined {
 }
 
 function optionalString(value: unknown, field: string): string | undefined {
-  if (value === undefined) {
+  if (value === undefined || value === null) {
     return undefined;
   }
   if (typeof value !== "string") {

@@ -1,6 +1,11 @@
 import { GalleryController } from "./gallery.js";
 import { HttpImageApi } from "./http_image_api.js";
-import type { ImageApi, ImageRecord, SessionStore } from "./image_api.js";
+import {
+  sessionReferenceFromName,
+  type ImageApi,
+  type ImageRecord,
+  type SessionStore,
+} from "./image_api.js";
 import { MockImageApi } from "./mock_image_api.js";
 import { createPromptForm, type PromptFormController } from "./prompt_form.js";
 import { SessionBarController } from "./session_bar.js";
@@ -53,6 +58,9 @@ function startApp(): void {
     promptPanel,
     async function generateImage(request): Promise<void> {
       const records = await imageApi.generate(request);
+      const session = sessionReferenceFromName(request.sessionName);
+      promptForm.setSession(session.name);
+      sessionBar?.setGeneratedSession(session);
       gallery.appendRecords(records);
       await sessionBar?.refresh();
     },
