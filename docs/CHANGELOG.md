@@ -1,3 +1,17 @@
+## 2026-09-06
+
+### Fixes and Maintenance
+
+- Restored Image Studio startup after an invalid native-plugin registration exposed that the
+  compatibility probe used availability-filtered tool definitions. Startup now verifies the raw
+  `image_generate` registration and pinned model, while temporary provider outages remain
+  request-time errors instead of taking port `8083` offline.
+
+### Developer Tests and Notes
+
+- Added a regression test proving that a registered image tool remains startup-compatible when
+  its current backend is temporarily unavailable.
+
 ## 2026-08-27
 
 ### Fixes and Maintenance

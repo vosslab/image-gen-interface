@@ -22,16 +22,11 @@ def configure_import_path() -> None:
 
 
 def image_tool_is_registered() -> bool:
-    """Return whether this Hermes installation exposes image generation."""
+    """Return whether this Hermes installation registers image generation."""
     model_tools = importlib.import_module("model_tools")
-
-    definitions = model_tools.get_tool_definitions(quiet_mode=True) or []
-    names = {
-        definition.get("function", {}).get("name")
-        for definition in definitions
-        if isinstance(definition, dict)
-    }
-    return EXPECTED_TOOL in names
+    entry = model_tools.registry.get_entry(EXPECTED_TOOL)
+    registered = entry is not None
+    return registered
 
 
 def configured_image_model() -> str:
