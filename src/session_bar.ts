@@ -22,6 +22,8 @@ interface SessionBarElements {
 export class SessionBarController {
   private readonly elements: SessionBarElements;
   private retryAction: (() => Promise<void>) | undefined;
+  private busy = false;
+  private selectedSession: string | undefined;
 
   public constructor(
     panel: HTMLElement,
@@ -36,10 +38,15 @@ export class SessionBarController {
   }
 
   public setGeneratedSession(session: SessionRef): void {
+    this.selectedSession = session.name;
+    this.updateSelectedSession();
     this.setStatus(`Current session: ${session.displayName}`);
   }
 
   public async refresh(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
     this.setHistoryLoading();
     try {
       const sessions = await this.sessionStore.listSessions();
@@ -49,16 +56,23 @@ export class SessionBarController {
       this.setHistoryError(errorMessage(error, "Could not load past sessions."), () =>
         this.refresh(),
       );
+    } finally {
+      this.setBusy(false);
     }
   }
 
   private async openSession(session: SessionRef): Promise<void> {
+    if (this.busy) {
+      return;
+    }
     this.clearRetry();
     this.setStatus(`Opening ${session.displayName}...`);
     this.setBusy(true);
     try {
       const records = await this.sessionStore.listImages(session.name);
       await this.onSessionSelected(session, records);
+      this.selectedSession = session.name;
+      this.updateSelectedSession();
       this.clearRetry();
       const imageNoun = records.length === 1 ? "image" : "images";
       this.setStatus(`${session.displayName} is open with ${records.length} ${imageNoun}.`);
@@ -73,10 +87,9 @@ export class SessionBarController {
 
   private setHistoryLoading(): void {
     this.clearRetry();
-    this.elements.refreshButton.disabled = true;
+    this.setBusy(true);
     this.elements.history.dataset.state = "loading";
     this.elements.historyMessage.textContent = "Loading past sessions...";
-    this.elements.sessionList.replaceChildren();
   }
 
   private setHistorySuccess(sessionCount: number): void {
@@ -100,6 +113,7 @@ export class SessionBarController {
   private renderSessionList(sessions: readonly SessionRef[]): void {
     const items = sessions.map((session) => this.createSessionItem(session));
     this.elements.sessionList.replaceChildren(...items);
+    this.updateSelectedSession();
   }
 
   private createSessionItem(session: SessionRef): HTMLLIElement {
@@ -108,6 +122,7 @@ export class SessionBarController {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "session-history-button";
+    button.dataset.sessionName = session.name;
     button.textContent = session.displayName;
     button.setAttribute("aria-label", `Open past session ${session.displayName}`);
     button.addEventListener("click", () => {
@@ -127,7 +142,7 @@ export class SessionBarController {
     retryButton.className = "secondary-button session-retry-button";
     retryButton.textContent = "Retry";
     retryButton.addEventListener("click", () => {
-      void retryAction();
+      void this.retry(retryAction);
     });
     this.elements.historyMessage.append(" ", retryButton);
   }
@@ -137,13 +152,35 @@ export class SessionBarController {
     this.elements.history.querySelector(".session-retry-button")?.remove();
   }
 
+  private async retry(action: () => Promise<void>): Promise<void> {
+    await action();
+    // The old retry control is removed as the request starts; restore a useful stop.
+    const target = this.elements.history.querySelector<HTMLButtonElement>(
+      '.session-retry-button, button[aria-pressed="true"]',
+    );
+    (target ?? this.elements.refreshButton).focus();
+  }
+
   private setStatus(message: string): void {
     this.elements.status.textContent = message;
   }
 
   private setBusy(isBusy: boolean): void {
+    this.busy = isBusy;
     this.elements.refreshButton.disabled = isBusy;
-    this.elements.history.setAttribute("aria-busy", String(isBusy));
+    for (const button of this.elements.sessionList.querySelectorAll("button")) {
+      button.disabled = isBusy;
+    }
+    this.elements.sessionList.setAttribute("aria-busy", String(isBusy));
+  }
+
+  private updateSelectedSession(): void {
+    for (const button of this.elements.sessionList.querySelectorAll("button")) {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.sessionName === this.selectedSession),
+      );
+    }
   }
 }
 

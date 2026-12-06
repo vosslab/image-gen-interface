@@ -1,6 +1,5 @@
-import PhotoSwipeLightbox from "photoswipe/lightbox";
-
 import type { ImageRecord } from "./image_api";
+import { createImageLightbox } from "./image_lightbox";
 
 export interface GalleryCallbacks {
   onReusePrompt: (record: ImageRecord) => void;
@@ -10,22 +9,23 @@ export interface GalleryCallbacks {
 //============================================
 
 function copyTextToClipboard(text: string): boolean {
+  const previousFocus = document.activeElement;
+  const selection = document.createElement("textarea");
+  selection.value = text;
+  selection.setAttribute("readonly", "");
+  selection.className = "clipboard-helper";
+  document.body.append(selection);
+  selection.select();
   try {
-    const selection = document.createElement("textarea");
-    selection.value = text;
-    selection.setAttribute("readonly", "");
-    selection.className = "clipboard-helper";
-    const body = document.body;
-    if (body === null) {
-      return false;
-    }
-    body.append(selection);
-    selection.select();
     const copied = document.execCommand("copy");
-    selection.remove();
     return copied;
   } catch (_error: unknown) {
     return false;
+  } finally {
+    selection.remove();
+    if (previousFocus instanceof HTMLElement) {
+      previousFocus.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -35,14 +35,13 @@ export class GalleryController {
   private readonly callbacks: GalleryCallbacks;
   private readonly cards: HTMLElement;
   private readonly feedback: HTMLElement;
-  private readonly lightbox: PhotoSwipeLightbox;
+  private readonly lightbox: ReturnType<typeof createImageLightbox>;
   private records: ImageRecord[];
 
   public constructor(section: HTMLElement, callbacks: GalleryCallbacks) {
     this.callbacks = callbacks;
     this.cards = document.createElement("div");
     this.cards.className = "gallery-grid";
-    this.cards.setAttribute("aria-live", "polite");
     this.feedback = document.createElement("p");
     this.feedback.className = "gallery-feedback";
     this.feedback.setAttribute("role", "status");
@@ -54,13 +53,7 @@ export class GalleryController {
     }
     section.append(this.feedback, this.cards);
 
-    this.lightbox = new PhotoSwipeLightbox({
-      gallery: this.cards,
-      children: ".gallery-lightbox-link",
-      showHideAnimationType: "none",
-      pswpModule: (): Promise<typeof import("photoswipe")> => import("photoswipe"),
-    });
-    this.lightbox.init();
+    this.lightbox = createImageLightbox(this.cards);
     this.render();
   }
 
@@ -83,6 +76,8 @@ export class GalleryController {
 
   private render(): void {
     this.cards.replaceChildren();
+    this.feedback.textContent =
+      this.records.length === 0 ? "" : `${this.records.length} images in this session.`;
     if (this.records.length === 0) {
       this.renderEmptyState();
       return;
@@ -132,6 +127,10 @@ export class GalleryController {
     image.src = record.imageUrl;
     image.alt =
       record.prompt === undefined ? "Generated image with unavailable metadata" : record.prompt;
+    image.addEventListener("load", () => {
+      link.dataset.pswpWidth = String(image.naturalWidth);
+      link.dataset.pswpHeight = String(image.naturalHeight);
+    });
     image.addEventListener("error", () => {
       const unavailable = createUnavailableTile();
       link.replaceWith(unavailable);

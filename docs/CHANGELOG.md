@@ -1,3 +1,40 @@
+## 2026-11-26
+
+### Behavior or Interface Changes
+
+- Use a named native form, required-field feedback and one submit path for image generation;
+  retain typed request validation, Ctrl/Cmd+Enter and the same-origin provider contract.
+- Host PhotoSwipe in a native modal dialog so the browser owns inertness, focus containment,
+  Escape dismissal and focus return. Preserve image zoom, panning and slide navigation.
+- Let textareas grow with native CSS field sizing, keeping rows, scrolling and manual resizing
+  as the fallback. Adapt gallery actions and session controls to their container width.
+
+### Fixes and Maintenance
+
+- Repair light and dark secondary-text contrast and strengthen control borders. Preserve visible
+  focus indicators, forced-color states, reduced motion and larger touch targets.
+- Wrap long session and reference text, remove minimum-width pressure at enlarged text sizes,
+  and keep asynchronous results outside busy subtrees.
+- Prevent overlapping session opens, expose the selected session, recover focus after retries
+  and reference clearing, and always clean up clipboard fallback fields and restore focus.
+- Read decoded image dimensions for PhotoSwipe instead of guessing from generation settings;
+  this restores fit-to-view and zoom controls without changing gallery or sidecar schemas.
+
+### Decisions and Failures
+
+- Retain the plain-HTTP clipboard fallback for this existing LAN deployment and PhotoSwipe for
+  specialist image gestures. Do not add custom select, popover, animation or polyfill dependencies.
+- Keep the ES2020 target and its copying-array compatibility patterns; both static legacy-scan
+  findings are excluded by the scanner's explicit pre-ES2023-target rubric.
+
+### Developer Tests and Notes
+
+- Add controlled browser regressions for native form validation and keyboard submission,
+  duplicate prevention, failure/retry recovery, session concurrency, modal focus and zoom,
+  clipboard cleanup, auto-sizing fallback and enlarged-text reflow. No paid image requests.
+- Remove the standalone CSS sizing proof and PhotoSwipe width-growth assertion from permanent
+  browser coverage; retain modal behavior, clipboard recovery and enlarged-text reachability.
+
 ## 2026-09-06
 
 ### Fixes and Maintenance

@@ -20,7 +20,9 @@ export interface PromptFormController {
 export type GenerateHandler = (request: GenerationRequest) => Promise<void>;
 
 interface PromptFormElements {
+  form: HTMLFormElement;
   prompt: HTMLTextAreaElement;
+  promptError: HTMLElement;
   negativePrompt: HTMLTextAreaElement;
   aspectRatio: HTMLSelectElement;
   outputCount: HTMLSelectElement;
@@ -64,16 +66,37 @@ export function createPromptForm(
     busy = nextBusy;
     elements.generate.disabled = busy;
     elements.generate.textContent = busy ? "Making your image..." : "Generate image";
-    root.setAttribute("aria-busy", String(busy));
+    // Keep the result live region outside the busy element so it is not silenced.
+    elements.generate.setAttribute("aria-busy", String(busy));
+  }
+
+  function showPromptError(): void {
+    elements.promptError.hidden = false;
+    elements.prompt.setAttribute("aria-invalid", "true");
+    elements.prompt.setAttribute("aria-describedby", "prompt-error");
+  }
+
+  function clearPromptError(): void {
+    elements.promptError.hidden = true;
+    elements.prompt.removeAttribute("aria-invalid");
+    elements.prompt.removeAttribute("aria-describedby");
   }
 
   async function submit(): Promise<void> {
+    if (busy) {
+      return;
+    }
     const requestOrMessage = buildRequest(sessionName, elements, reference);
     if (typeof requestOrMessage === "string") {
       showStatus(requestOrMessage, true);
+      if (elements.prompt.value.trim().length === 0) {
+        showPromptError();
+        elements.prompt.focus();
+      }
       return;
     }
 
+    clearPromptError();
     setBusy(true);
     showStatus("Making your image now. This can take a moment.", false);
     try {
@@ -86,8 +109,15 @@ export function createPromptForm(
     }
   }
 
-  elements.generate.addEventListener("click", function handleGenerateClick(): void {
+  elements.form.addEventListener("submit", function handleGenerateSubmit(event): void {
+    event.preventDefault();
     void submit();
+  });
+  elements.prompt.addEventListener("invalid", showPromptError);
+  elements.prompt.addEventListener("input", function handlePromptInput(): void {
+    if (elements.prompt.value.trim().length > 0) {
+      clearPromptError();
+    }
   });
   elements.referenceInput.addEventListener("change", function handleReferenceChange(): void {
     updateReference(elements.referenceInput.files?.[0]);
@@ -96,11 +126,12 @@ export function createPromptForm(
     elements.referenceInput.value = "";
     updateReference(undefined);
     showStatus("Reference image cleared. You can choose another one whenever you like.", false);
+    elements.prompt.focus();
   });
   root.addEventListener("keydown", function handleKeyboardShortcut(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !busy) {
       event.preventDefault();
-      void submit();
+      elements.form.requestSubmit();
     }
   });
 
@@ -117,6 +148,9 @@ export function createPromptForm(
     },
     setPrompt(text: string): void {
       elements.prompt.value = text;
+      if (text.trim().length > 0) {
+        clearPromptError();
+      }
     },
     setReference(nextReference: File | ImageRecord | undefined): void {
       elements.referenceInput.value = "";
@@ -208,7 +242,9 @@ function generationErrorMessage(error: unknown): string {
 
 function findElements(root: HTMLElement): PromptFormElements {
   return {
+    form: requireElement(root, "#generation-form", isForm),
     prompt: requireElement(root, "#prompt", isTextArea),
+    promptError: requireElement(root, "#prompt-error", isHtmlElement),
     negativePrompt: requireElement(root, "#negative-prompt", isTextArea),
     aspectRatio: requireElement(root, "#aspect-ratio", isSelect),
     outputCount: requireElement(root, "#output-count", isSelect),
@@ -235,6 +271,10 @@ function requireElement<ElementType extends HTMLElement>(
 
 function isTextArea(element: Element): element is HTMLTextAreaElement {
   return element instanceof HTMLTextAreaElement;
+}
+
+function isForm(element: Element): element is HTMLFormElement {
+  return element instanceof HTMLFormElement;
 }
 
 function isSelect(element: Element): element is HTMLSelectElement {
@@ -265,12 +305,13 @@ function renderPromptForm(settings: ReturnType<typeof defaultGenerationSettings>
     { length: MAX_OUTPUT_COUNT - MIN_OUTPUT_COUNT + 1 },
     (_, index) => MIN_OUTPUT_COUNT + index,
   );
-  return `<div class="section-heading">
-    <div><p class="section-label">Generator</p><h2 id="prompt-heading">Create an image</h2></div>
-    <p class="shortcut" aria-label="Keyboard shortcut">Ctrl + Enter</p>
+  return `<form id="generation-form" aria-labelledby="prompt-heading" action="/api/generate" method="post" enctype="multipart/form-data"><div class="section-heading">
+    <div><p class="section-label">Generator</p><h2 id="prompt-heading" tabindex="-1">Create an image</h2></div>
+    <p class="shortcut">Ctrl / Cmd + Enter</p>
   </div>
-  <label for="prompt">Prompt</label>
-  <textarea id="prompt" name="prompt" rows="6" placeholder="Describe the subject, setting, composition, lighting, and style..."></textarea>
+  <label for="prompt">Prompt <span>(required)</span></label>
+  <textarea id="prompt" name="prompt" rows="6" required placeholder="Describe the subject, setting, composition, lighting, and style..."></textarea>
+  <p id="prompt-error" class="field-error" hidden>Write what you want to make in the Prompt box.</p>
   <label for="negative-prompt">Avoid <span>(optional)</span></label>
   <textarea id="negative-prompt" name="negative-prompt" rows="2" placeholder="Elements you do not want in the image"></textarea>
   <details><summary>Image settings</summary><div class="setting-grid">
@@ -280,7 +321,7 @@ function renderPromptForm(settings: ReturnType<typeof defaultGenerationSettings>
   </div></details>
   <select id="generation-preset" name="generation-preset" hidden>${selectOptions(GENERATION_PRESETS, settings.preset)}</select>
   <div class="reference-summary"><p id="reference-summary" role="status"></p><button id="clear-reference" class="secondary-button tap-target" type="button">Clear</button></div>
-  <div class="generate-row"><p id="generation-status" role="status" aria-live="polite">Your first image starts a new session automatically.</p><button id="generate-image" class="generate-button tap-target" type="button">Generate image</button></div>`;
+  <div class="generate-row"><p id="generation-status" role="status" aria-live="polite" aria-atomic="true">Your first image starts a new session automatically.</p><button id="generate-image" class="generate-button tap-target" type="submit">Generate image</button></div></form>`;
 }
 
 function selectOptions<Value extends string | number>(
